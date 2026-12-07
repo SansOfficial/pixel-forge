@@ -125,7 +125,7 @@ const tool: Tool = {
       gridSize: 0,
       bg: true,
       tol: 48,
-      limit: false,
+      limit: true,
       colors: STYLES[1].colors,
       scale: 4,
     };
@@ -267,7 +267,7 @@ const tool: Tool = {
         h('div', { class: 'row' }, copyBtn), uploadDrop),
       group('后处理',
         checkbox('转成干净像素（检测伪像素格并缩回真实尺寸）', st.clean, (v) => { st.clean = v; rerender(); }), gridSel,
-        checkbox('去背（取四角颜色洪水填充）', st.bg, (v) => { st.bg = v; rerender(); }), tolSlider,
+        checkbox('去背（取四角背景色；品红底连被主体围住的也删）', st.bg, (v) => { st.bg = v; rerender(); }), tolSlider,
         checkbox('限色（自动提取调色板；Game Boy 风格用 4 色绿）', st.limit, (v) => { st.limit = v; rerender(); }), limitSlider,
       ),
     );

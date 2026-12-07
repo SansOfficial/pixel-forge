@@ -23,7 +23,7 @@ const files = await p.evaluate(() => {
   out['pseudo-24x10.png'] = noisy(s, 240, 240, 0, 14);   // 10px cells, blurred edges, noise
   // 32x32 sprite → 1000px (31.25px cells)
   const [t, tx] = mk(32, 32); tx.fillStyle = '#ff00ff'; tx.fillRect(0, 0, 32, 32);
-  for (let y = 0; y < 32; y++) for (let x2 = 0; x2 < 32; x2++) { if ((x2 - 16) ** 2 + (y - 16) ** 2 < 140) { tx.fillStyle = ((x2 >> 2) + (y >> 2)) % 2 ? '#2e5a9e' : '#f1c40f'; tx.fillRect(x2, y, 1, 1); } }
+  for (let y = 0; y < 32; y++) for (let x2 = 0; x2 < 32; x2++) { if ((x2 - 16) ** 2 + (y - 16) ** 2 < 140) { tx.fillStyle = (x2 * 7 + y * 3) % 5 < 2 ? '#2e5a9e' : '#f1c40f'; tx.fillRect(x2, y, 1, 1); } }
   out['pseudo32-truth.png'] = t.toDataURL();
   out['pseudo-32x31.25.png'] = noisy(t, 1000, 1000, 0, 10);
   // 4-frame sheet 64x16, transparent bg, bouncing ball

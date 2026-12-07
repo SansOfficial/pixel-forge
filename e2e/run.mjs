@@ -16,7 +16,7 @@ if (!process.env.BASE) {
 fs.rmSync(dir + 'out', { recursive: true, force: true });
 execFileSync(process.execPath, ['mkfx.mjs'], { cwd: dir, stdio: 'inherit' });
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x00ff00:s=320x240:d=2:r=24', '-f', 'lavfi', '-i', 'color=c=0xe43b44:s=40x40:d=2:r=24', '-filter_complex', "[0][1]overlay=x='20+t*120':y=100,format=yuv420p", '-c:v', 'libx264', '-t', '2', 'fx/green.mp4'], { cwd: dir });
-const suites = [['t-process.mjs'], ['t-gen.mjs', 'character'], ['t-gen.mjs', 'effects'], ['t-gen.mjs', 'tileset'], ['t-anim.mjs', 'editor'], ['t-anim.mjs', 'sprite'], ['t-anim.mjs', 'video'], ['t-ss2.mjs'], ['t-ai.mjs']];
+const suites = [['t-process.mjs'], ['t-gen.mjs', 'character'], ['t-gen.mjs', 'effects'], ['t-gen.mjs', 'tileset'], ['t-anim.mjs', 'editor'], ['t-anim.mjs', 'sprite'], ['t-anim.mjs', 'video'], ['t-ss2.mjs'], ['t-ai.mjs'], ['t-real.mjs']];
 const outs = await Promise.all(suites.map((args) => new Promise((resolve) => {
   let out = '';
   const c = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, BASE: base } });

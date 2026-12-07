@@ -30,10 +30,10 @@ export async function decode(p, path, pts = []) {
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const x = c.getContext('2d'); x.drawImage(img, 0, 0);
     const d = x.getImageData(0, 0, c.width, c.height).data;
-    let op = 0, tr = 0, semi = 0; const set = new Set();
-    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a === 255) op++; else if (a === 0) tr++; else semi++; if (a > 0) set.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); }
+    let op = 0, tr = 0, semi = 0, mag = 0; const set = new Set();
+    for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a === 255) op++; else if (a === 0) tr++; else semi++; if (a > 0) set.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); if (a > 0 && d[i] > 200 && d[i + 2] > 200 && d[i + 1] < 70) mag++; }
     const px = (X, Y) => { const i = (Y * c.width + X) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
-    return { w: c.width, h: c.height, opaque: op, transparent: tr, semi, colors: set.size, corner: px(0, 0), center: px(c.width >> 1, c.height >> 1), pts: pts.map(([X, Y]) => px(X, Y)) };
+    return { w: c.width, h: c.height, opaque: op, transparent: tr, semi, magenta: mag, colors: set.size, corner: px(0, 0), center: px(c.width >> 1, c.height >> 1), pts: pts.map(([X, Y]) => px(X, Y)) };
   }, [b64, mime, pts]);
 }
 export function gifInfo(path) {

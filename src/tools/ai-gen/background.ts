@@ -1,4 +1,4 @@
-// AI 出图去背：取四角颜色，从边缘做容差洪水填充。只依赖 {width,height,data}，可在 node 里自测。
+// AI 出图去背：取四角颜色，从边缘做容差洪水填充；品红底再全图删除。只依赖 {width,height,data}，可在 node 里自测。
 
 export interface Px {
   width: number;
@@ -42,5 +42,14 @@ export function removeBackground(img: Px, tol: number): Px {
     if (y > 0) push(p - w);
     if (y < h - 1) push(p + w);
   }
+  // 提示词要求 AI 用纯品红底，品红几乎不会出现在角色身上：背景是品红时，被主体围住的品红（如手臂和身体之间）也删掉。
+  // 其他底色只从边缘填充，避免把主体里同色的部分挖空（例如 Game Boy 风格的背景色也是角色的亮部颜色）。
+  if (corners.some(isMagenta)) {
+    for (let p = 0; p < w * h; p++) if (isBg(p)) data[p * 4 + 3] = 0;
+  }
   return { width: w, height: h, data };
+}
+
+function isMagenta([r, g, b]: [number, number, number]): boolean {
+  return r > 200 && b > 200 && g < 70;
 }
