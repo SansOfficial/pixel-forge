@@ -116,8 +116,10 @@ export function downloadPng(img: ImageData, filename: string, scale = 1): void {
 
 /** 右上角短提示。 */
 export function toast(msg: string, kind: 'info' | 'error' = 'info'): void {
+  let box = document.querySelector<HTMLElement>('.toasts');
+  if (!box) { box = h('div', { class: 'toasts' }); document.body.append(box); }
   const t = h('div', { class: `toast toast-${kind}` }, msg);
-  document.body.append(t);
+  box.append(t);
   setTimeout(() => t.classList.add('show'), 10);
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2600);
 }

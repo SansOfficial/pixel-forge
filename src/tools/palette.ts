@@ -3,7 +3,7 @@ import { h, toolLayout, group, slider, select, dropZone, empty, toast, button, d
 import { rgbToHex, hexToRgb, type RGB } from '../lib/pixel';
 import { PALETTES, PALETTE_NAMES } from '../lib/palettes';
 import { extractColors, indexImage, mapColors, shiftHsl, renderIndexed, parseHexList, paletteImage, type MapMethod } from './palette/core';
-import { loadImageFile, fitScale, canvasView, scheduler, exportControls, baseName } from './pixelate/common';
+import { loadImageFile, fitScale, pairWidth, canvasView, scheduler, exportControls, baseName } from './pixelate/common';
 
 const css = `
 .palette-hide { display: none !important; }
@@ -183,7 +183,7 @@ const tool: Tool = {
       if (!src || !idx) return;
       try {
         result = renderIndexed(src, idx, finalColors);
-        const s = fitScale(src.width, src.height, 440, 480);
+        const s = fitScale(src.width, src.height, pairWidth(main, 440), 480);
         const dw = Math.round(src.width * s), dh = Math.round(src.height * s);
         const a = canvasView(src, dw, dh, `原图 ${src.width}×${src.height}`, s < 1);
         const b = canvasView(result, dw, dh, `结果 · ${new Set(finalColors.map(rgbToHex)).size} 色`, s < 1);

@@ -35,6 +35,14 @@ export function fitScale(w: number, hgt: number, maxW = 480, maxH = 480): number
   return s >= 1 ? Math.floor(s) : s;
 }
 
+/** 原图和结果左右并排时，每张预览可用的最大宽度：按主区实际宽度算（扣掉内边距、.previews 间距和棋盘格边框），不超过 cap；窄屏下限 240，放不下就换行。 */
+export function pairWidth(main: HTMLElement, cap: number): number {
+  const cs = getComputedStyle(main);
+  const inner = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  if (!(inner > 0)) return cap;
+  return Math.max(240, Math.min(cap, Math.floor((inner - 16) / 2) - 2));
+}
+
 /** 带棋盘格背景的画布预览，显示尺寸 dispW×dispH。 */
 export function canvasView(img: ImageData, dispW: number, dispH: number, caption: string, smooth = false): { fig: HTMLElement; canvas: HTMLCanvasElement } {
   const c = imageDataToCanvas(img);

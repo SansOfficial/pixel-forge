@@ -112,20 +112,11 @@ export function applyMask(img: ImageData, mask: Uint8Array): ImageData {
   return out;
 }
 
-/** 四角像素位置，去掉颜色相近的重复项。 */
+/** 四角像素位置（只去掉重合的点）。同色的角也要各自保留：主体贯穿上下或左右时，背景被切成互不相连的几块，每块都得从自己的角开始填充。 */
 export function cornerSeeds(img: ImageData): [number, number][] {
-  const { width: w, height: hh, data: d } = img;
+  const { width: w, height: hh } = img;
   const pts: [number, number][] = [[0, 0], [w - 1, 0], [0, hh - 1], [w - 1, hh - 1]];
-  const out: [number, number][] = [];
-  for (const p of pts) {
-    const i = (p[1] * w + p[0]) * 4;
-    const dup = out.some(([x, y]) => {
-      const j = (y * w + x) * 4;
-      return Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) < 12;
-    });
-    if (!dup) out.push(p);
-  }
-  return out;
+  return pts.filter(([x, y], i) => pts.findIndex(([a, b]) => a === x && b === y) === i);
 }
 
 export function pixelColor(img: ImageData, x: number, y: number): RGB {

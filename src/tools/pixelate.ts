@@ -3,7 +3,7 @@ import { h, toolLayout, group, slider, select, checkbox, colorInput, dropZone, e
 import { applyPalette, extractPalette, addOutline, hexToRgb, type RGB } from '../lib/pixel';
 import { PALETTES, PALETTE_NAMES } from '../lib/palettes';
 import { detectGrid, gridForSize, sampleGrid, despeckle, countColors, type Grid, type SampleMethod } from './pixelate/core';
-import { loadImageFile, fitScale, canvasView, scheduler, exportControls, baseName } from './pixelate/common';
+import { loadImageFile, fitScale, pairWidth, canvasView, scheduler, exportControls, baseName } from './pixelate/common';
 
 const css = `
 .pixelate-info { font-size: 12px; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
@@ -130,7 +130,7 @@ const tool: Tool = {
 
     function render(src: ImageData, out: ImageData) {
       // 原图和结果按相同显示尺寸并排，方便对比
-      const s = fitScale(src.width, src.height, 460, 460);
+      const s = fitScale(src.width, src.height, pairWidth(main, 460), 460);
       const dw = Math.round(src.width * s), dh = Math.round(src.height * s);
       const a = canvasView(src, dw, dh, `原图 ${src.width}×${src.height}`, s < 1);
       const rs = Math.min(dw / out.width, dh / out.height);

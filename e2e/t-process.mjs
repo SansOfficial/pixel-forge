@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { open, dl, decode, check, setRange, setSelect, setCheck, btn, mainText, compare, FX } from './h.mjs';
+import { open, dl, decode, check, setRange, setSelect, setCheck, btn, mainText, compare, sideBySide, FX } from './h.mjs';
 const R = [];
 // ---------- pixelate
 {
@@ -39,6 +39,8 @@ const R = [];
   d = await decode(p, f);
   check(R, 'pixelate: 1000px 非整数格(31.25px) → 32×32', d.w === 32 && d.h === 32, `${d.w}×${d.h}, 含等待 ${Date.now() - t0}ms`);
   if (d.w === 32) { const c = await compare(p, f, `${FX}/pseudo32-truth.png`); check(R, 'pixelate: 32 格还原一致', c.bad === 0, JSON.stringify(c)); }
+  const sb = await sideBySide(p);
+  check(R, 'pixelate: 1000px 大图在 1440 宽屏下原图与结果左右并排', sb.ok, JSON.stringify(sb.r));
   await p.locator('input[type=file]').setInputFiles(`${FX}/frame1.png`); await p.waitForTimeout(800);
   await setSelect(p, '尺寸方式', 'cell'); await setRange(p, '格子大小', 1); await p.waitForTimeout(500);
   const before = await decode(p, await dl(p, btn(p, '导出 PNG'), 'pixol0'));
@@ -70,6 +72,13 @@ const R = [];
   await setCheck(p, '边缘收缩', true); await p.waitForTimeout(600);
   d = await decode(p, await dl(p, btn(p, '导出 PNG'), 'bgerode'), [[60, 50], [61, 50]]);
   check(R, 'bg-remove: 边缘收缩去掉外圈 1px', pre.pts[0][3] === 255 && d.pts[0][3] === 0 && d.pts[1][3] === 255, JSON.stringify([pre.pts, d.pts]));
+  await setCheck(p, '边缘收缩', false);
+  await p.locator('input[type=file]').setInputFiles(`${FX}/split-white.png`); await p.waitForTimeout(1000);
+  d = await decode(p, await dl(p, btn(p, '导出 PNG'), 'bgsplit'), [[0, 0], [79, 0], [10, 30], [70, 30], [40, 30]]);
+  check(R, 'bg-remove: 竖条把白底切成左右两块，两块都删掉、竖条保留', d.pts.slice(0, 4).every((x) => x[3] === 0) && d.pts[4][3] === 255, JSON.stringify(d.pts));
+  await p.locator('input[type=file]').setInputFiles(`${FX}/pseudo-32x31.25.png`); await p.waitForTimeout(1500);
+  const sb = await sideBySide(p);
+  check(R, 'bg-remove: 1000px 大图在 1440 宽屏下原图与结果左右并排', sb.ok, JSON.stringify(sb.r));
   check(R, 'bg-remove: 无 JS 报错', errs.length === 0, errs.join(' / '));
   await b.close();
 }
@@ -94,6 +103,9 @@ const R = [];
   await setSelect(p, '目标调色板', 'keep'); await setRange(p, '色相偏移', 120); await p.waitForTimeout(600);
   d = await decode(p, await dl(p, btn(p, '导出 PNG'), 'palhue'), [[5, 5], [25, 5]]);
   check(R, 'palette: 色相偏移改变颜色', JSON.stringify(d.pts[1].slice(0, 3)) !== JSON.stringify([0xb1, 0x3e, 0x53]), JSON.stringify(d.pts));
+  await p.locator('input[type=file]').setInputFiles(`${FX}/pseudo-32x31.25.png`); await p.waitForTimeout(1500);
+  const sb = await sideBySide(p);
+  check(R, 'palette: 1000px 大图在 1440 宽屏下原图与结果左右并排', sb.ok, JSON.stringify(sb.r));
   check(R, 'palette: 无 JS 报错', errs.length === 0, errs.join(' / '));
   await b.close();
 }

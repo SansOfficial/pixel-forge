@@ -30,9 +30,9 @@ function card(t: Tool): HTMLElement {
 function home(): HTMLElement {
   const cats: Tool['category'][] = ['生成', '处理', '动画'];
   const catDesc: Record<string, string> = {
-    生成: '从零做出角色、地形、特效',
+    生成: '从零做出角色、地形，或用 AI 出图',
     处理: '把现有图片变成干净可用的像素素材',
-    动画: '序列帧、精灵表与 GIF',
+    动画: '特效、序列帧、精灵表与 GIF',
   };
   return h('main', { class: 'home' },
     h('section', { class: 'hero' },

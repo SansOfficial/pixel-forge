@@ -47,6 +47,11 @@ export async function setRange(p, label, v) {
 }
 export async function setSelect(p, label, v) { await field(p, label, 'select').locator('select').selectOption(String(v)); }
 export async function setCheck(p, label, v) { const c = field(p, label, 'input[type=checkbox]').locator('input[type=checkbox]'); if ((await c.isChecked()) !== v) await c.click(); }
+/** 主区第一组 .previews 里前两张图是否左右并排（同一行、第二张在右边）。 */
+export async function sideBySide(p) {
+  const r = await p.locator('.tool-main .previews').first().locator('figure').evaluateAll((fs) => fs.slice(0, 2).map((f) => { const b = f.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y)]; }));
+  return { ok: r.length === 2 && r[0][1] === r[1][1] && r[1][0] > r[0][0], r };
+}
 export const btn = (p, name) => p.locator('.tool-body button', { hasText: name }).first();
 export const mainText = (p) => p.locator('.tool-main').first().innerText().then((t) => t.replace(/\s+/g, ' ').slice(0, 400));
 export async function compare(p, pathA, pathB, tol = 40) {

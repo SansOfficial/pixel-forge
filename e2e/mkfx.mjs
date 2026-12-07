@@ -35,6 +35,14 @@ const files = await p.evaluate(() => {
   const [w, wx] = mk(200, 150); wx.fillStyle = '#ffffff'; wx.fillRect(0, 0, 200, 150);
   wx.fillStyle = '#1a1420'; wx.fillRect(60, 30, 80, 90); wx.fillStyle = '#c0392b'; wx.fillRect(64, 34, 72, 82); wx.fillStyle = '#ffffff'; wx.fillRect(90, 60, 20, 20);
   out['subject-white.png'] = w.toDataURL();
+  // 白底中间一根贯穿上下的竖条：背景被切成互不相连的左右两块
+  const [sp, spx] = mk(80, 60); spx.fillStyle = '#ffffff'; spx.fillRect(0, 0, 80, 60); spx.fillStyle = '#2e5a9e'; spx.fillRect(36, 0, 8, 60);
+  out['split-white.png'] = sp.toDataURL();
+  // 铺满画面的草地纹理，没有纯色底
+  const [gt, gtx] = mk(64, 64); let gs = 11;
+  const gr = () => { gs = (gs * 1103515245 + 12345) & 0x7fffffff; return gs / 0x7fffffff; };
+  for (let y = 0; y < 64; y++) for (let x2 = 0; x2 < 64; x2++) { gtx.fillStyle = `rgb(${40 + Math.floor(gr() * 20)},${120 + Math.floor(gr() * 60)},${50 + Math.floor(gr() * 20)})`; gtx.fillRect(x2, y, 1, 1); }
+  out['grass-tile.png'] = gt.toDataURL();
   // 6 color blocks 60x40
   const [cb, cbx] = mk(60, 40); ['#1a1c2c', '#b13e53', '#ffcd75', '#38b764', '#3b5dc9', '#f4f4f4'].forEach((col, i) => { cbx.fillStyle = col; cbx.fillRect((i % 3) * 20, Math.floor(i / 3) * 20, 20, 20); });
   out['colors6.png'] = cb.toDataURL();

@@ -189,7 +189,15 @@ const tool: Tool = {
     descBox.addEventListener('input', () => { st.desc = descBox.value; refreshPrompt(); });
 
     const limitSlider = slider('颜色数', { min: 2, max: 64, value: st.colors, onInput: (v) => { st.colors = v; rerender(); } });
-    const presetSel = select('素材类型', PRESETS.map((p) => [p.id, p.label] as [string, string]), st.preset, (v) => { st.preset = v; refreshPrompt(); });
+    // 地形瓦片、场景背景铺满画面、没有纯色底，去背会把整张图抠空，切换素材类型时跟着开关
+    const bgCheck = checkbox('去背（取四角背景色；品红底连被主体围住的也删）', st.bg, (v) => { st.bg = v; rerender(); });
+    const presetSel = select('素材类型', PRESETS.map((p) => [p.id, p.label] as [string, string]), st.preset, (v) => {
+      st.preset = v;
+      st.bg = PRESETS.find((p) => p.id === v)?.solidBg ?? st.bg;
+      const input = bgCheck.querySelector('input');
+      if (input) input.checked = st.bg;
+      refreshPrompt(); rerender();
+    });
     const styleSel = select('风格', STYLES.map((s) => [s.id, s.label] as [string, string]), st.style, (v) => {
       st.style = v;
       st.colors = STYLES.find((s) => s.id === v)?.colors ?? st.colors;
@@ -267,7 +275,7 @@ const tool: Tool = {
         h('div', { class: 'row' }, copyBtn), uploadDrop),
       group('后处理',
         checkbox('转成干净像素（检测伪像素格并缩回真实尺寸）', st.clean, (v) => { st.clean = v; rerender(); }), gridSel,
-        checkbox('去背（取四角背景色；品红底连被主体围住的也删）', st.bg, (v) => { st.bg = v; rerender(); }), tolSlider,
+        bgCheck, tolSlider,
         checkbox('限色（自动提取调色板；Game Boy 风格用 4 色绿）', st.limit, (v) => { st.limit = v; rerender(); }), limitSlider,
       ),
     );

@@ -2,7 +2,7 @@ import type { Tool } from './types';
 import { h, toolLayout, group, slider, select, checkbox, dropZone, empty, toast, button } from '../lib/ui';
 import { rgbToHex, type RGB } from '../lib/pixel';
 import { floodMask, colorMask, erodeMask, keepLargest, applyMask, cornerSeeds, pixelColor } from './bg-remove/core';
-import { loadImageFile, fitScale, canvasView, canvasPoint, scheduler, exportControls, baseName } from './pixelate/common';
+import { loadImageFile, fitScale, pairWidth, canvasView, canvasPoint, scheduler, exportControls, baseName } from './pixelate/common';
 
 const css = `
 .bg-remove-pick { cursor: crosshair; }
@@ -127,7 +127,7 @@ const tool: Tool = {
     }
 
     function render(src: ImageData, out: ImageData, ratio: number) {
-      const s = fitScale(src.width, src.height, 460, 520);
+      const s = fitScale(src.width, src.height, pairWidth(main, 460), 520);
       const dw = Math.round(src.width * s), dh = Math.round(src.height * s);
       const a = canvasView(src, dw, dh, `原图 ${src.width}×${src.height} · 点击取背景色`, s < 1);
       const b = canvasView(out, dw, dh, `结果 · 已删除 ${(ratio * 100).toFixed(1)}%`, s < 1);
