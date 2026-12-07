@@ -7,7 +7,8 @@ import {
   GEMINI_DEFAULT_MODEL, OPENAI_DEFAULT_MODEL, OPENAI_DEFAULT_BASE, GEMINI_MODELS, OPENAI_MODELS, type Provider, type RefImage, type ParseResult,
 } from './ai-gen/api';
 import { PRESETS, STYLES, buildPrompt } from './ai-gen/prompt';
-import { detectGrid, gridWithSize, downsampleGrid, removeBackground, type Px, type GridResult } from './ai-gen/grid';
+import { removeBackground, type Px } from './ai-gen/background';
+import { detectGrid, gridForSize, sampleGrid, type Grid } from './pixelate/core';
 import { loadSettings, saveSettings, loadHistory, addHistory, clearHistory, type Settings, type HistoryItem } from './ai-gen/store';
 
 const css = `
@@ -131,7 +132,7 @@ const tool: Tool = {
     let controller: AbortController | null = null;
     let current: Current | null = null;
     let processed: ImageData | null = null;
-    let gridCache: { key: string; g: GridResult | null; img: Px | null } | null = null;
+    let gridCache: { key: string; g: Grid | null; img: Px | null } | null = null;
     let history: (HistoryItem & { url: string })[] = [];
 
     const hasKey = () => (settings.provider === 'gemini' ? settings.geminiKey : settings.openaiKey).length > 0;
@@ -260,13 +261,13 @@ const tool: Tool = {
         // 检测格子较慢（1024 图约百毫秒），拖滑块时复用同一张图的结果
         const key = `${current?.id}|${st.gridSize}`;
         if (gridCache?.key !== key) {
-          const g = st.gridSize ? gridWithSize(raw, st.gridSize) : detectGrid(raw);
-          gridCache = { key, g, img: g ? downsampleGrid(raw, g) : null };
+          const g = st.gridSize ? gridForSize(raw, st.gridSize) : detectGrid(raw)?.grid ?? null;
+          gridCache = { key, g, img: g ? sampleGrid(raw, g, 'mode') : null };
         }
         const { g } = gridCache;
         if (g && gridCache.img) {
           cur = gridCache.img;
-          info = `${st.gridSize ? '手动' : '检测到'}像素格 <b>${fmt(g.x.size)}×${fmt(g.y.size)}</b>，缩回 <b>${cur.width}×${cur.height}</b> 像素`;
+          info = `${st.gridSize ? '手动' : '检测到'}像素格 <b>${fmt(g.px)}×${fmt(g.py)}</b>，缩回 <b>${cur.width}×${cur.height}</b> 像素`;
         } else {
           info = '未检测到规律的像素格，保留原尺寸。可在「像素格大小」里手动指定。';
         }
@@ -390,7 +391,9 @@ const tool: Tool = {
         const err = e as Error;
         if (err.name === 'AbortError') setStatus('info', '已取消本次生成');
         else if (err instanceof TypeError) {
-          setStatus('err', `网络请求失败：连不上服务商。可能是网络不通、需要代理，或${provider === 'openai' ? '中转地址填错 / 该地址不允许浏览器跨域（CORS）' : '当前网络无法访问 Google 服务'}。（${err.message}）`);
+          // OpenAI 官方图片接口在 Key 无效（401）时不带跨域头，浏览器只能看到「Failed to fetch」
+          const official = provider === 'openai' && /(^|\/\/)api\.openai\.com/.test(settings.openaiBase || 'https://api.openai.com');
+          setStatus('err', `网络请求失败：连不上服务商。可能是网络不通、需要代理，或${provider === 'openai' ? '中转地址填错 / 该地址不允许浏览器跨域（CORS）' : '当前网络无法访问 Google 服务'}。${official ? '用官方 OpenAI 接口时，Key 填错也会显示成这个错误，请先核对 Key。' : ''}（${err.message}）`);
         } else setStatus('err', err.message);
       } finally {
         clearInterval(tick);

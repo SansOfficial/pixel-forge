@@ -141,6 +141,15 @@ export function detectGrid(img: ImageData, minP = 2, maxP = 96): { grid: Grid; c
   return { grid: makeGrid(img.width, img.height, p, p, ox, oy), confidence: pick.s };
 }
 
+/** 手动指定格子大小：偏移仍按边缘自动对齐。 */
+export function gridForSize(img: ImageData, p: number): Grid {
+  const ax = prepAxis(edgeProfile(img, 'x'));
+  const ay = prepAxis(edgeProfile(img, 'y'));
+  const ox = ax ? bestOffset(ax, p, false).o : 0;
+  const oy = ay ? bestOffset(ay, p, false).o : 0;
+  return makeGrid(img.width, img.height, p, p, ox, oy);
+}
+
 /** 根据周期和偏移算出格数。起点前不足半格的部分丢弃，超过半格的算一格。 */
 export function makeGrid(w: number, hgt: number, px: number, py: number, ox = 0, oy = 0): Grid {
   const norm = (o: number, p: number) => { let v = ((o % p) + p) % p; if (v >= p / 2) v -= p; return v; };

@@ -1,7 +1,7 @@
 import type { Tool } from './types';
 import { button, checkbox, dropZone, empty, group, h, select, slider, toast, toolLayout } from '../lib/ui';
 import { ctx2d, imageDataToCanvas } from '../lib/pixel';
-import { autoRects, cropRects, gridRects, newFrame, readImageFile, processFrames, sizeRects, type Frame, type ProcOpts, type Rect } from './sprite-sheet/frames';
+import { autoRects, cropRects, gridFromRects, gridRects, isEmpty, newFrame, readImageFile, processFrames, sizeRects, type Frame, type ProcOpts, type Rect } from './sprite-sheet/frames';
 import { createPlayer, createStrip, exportPanel, section, sharedStyle, stripTools } from './sprite-sheet/components';
 
 type Mode = 'grid' | 'size' | 'auto';
@@ -150,8 +150,10 @@ const tool: Tool = {
         params,
         button('切分到帧列表', () => {
           if (!sheet || !rects.length) { toast('当前参数切不出帧', 'error'); return; }
-          strip.set(cropRects(sheet, rects).map((d) => newFrame(d)));
-          toast(`已切出 ${rects.length} 帧`);
+          const cut = cropRects(sheet, rects).filter((d) => !isEmpty(d));
+          if (!cut.length) { toast('切出的帧全是透明的', 'error'); return; }
+          strip.set(cut.map((d) => newFrame(d)));
+          toast(`已切出 ${cut.length} 帧`);
         }),
         h('div', { class: 'ss-hint' }, '切分会替换当前帧列表。'),
       );
@@ -165,9 +167,14 @@ const tool: Tool = {
           const f = imgs[0];
           sheet = await readImageFile(f);
           baseName = f.name.replace(/\.[^.]+$/, '') || 'sprite';
-          // 初始猜测：有透明分隔就自动检测，否则按正方形帧横排
+          // 初始猜测：透明分隔出的帧落在规则网格上就按网格切（保留整格），对不上再按内容自动检测，都没有就按正方形帧横排
           const auto = autoRects(sheet);
-          if (auto.length > 1) mode = 'auto';
+          const g = gridFromRects(sheet.width, sheet.height, auto);
+          if (g) {
+            mode = 'grid';
+            cols = g.cols; rows = g.rows;
+            fw = sheet.width / g.cols; fh = sheet.height / g.rows;
+          } else if (auto.length > 1) mode = 'auto';
           else {
             mode = 'grid';
             const W = sheet.width, H = sheet.height;
@@ -177,8 +184,9 @@ const tool: Tool = {
           }
           renderSlice();
           computeRects();
-          if (rects.length) strip.set(cropRects(sheet, rects).map((d) => newFrame(d)));
-          toast(`已载入 ${sheet.width}×${sheet.height}，切出 ${rects.length} 帧`);
+          const cut = rects.length ? cropRects(sheet, rects).filter((d) => !isEmpty(d)) : [];
+          if (cut.length) strip.set(cut.map((d) => newFrame(d)));
+          toast(`已载入 ${sheet.width}×${sheet.height}，切出 ${cut.length} 帧`);
         } else {
           imgs.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
           const datas = await Promise.all(imgs.map((f) => readImageFile(f)));

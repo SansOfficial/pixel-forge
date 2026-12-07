@@ -49,6 +49,29 @@ export function autoRects(img: ImageData): Rect[] {
   return rects;
 }
 
+/** 透明分隔检测出的帧若正好各占规则网格的一格（标准精灵表），返回该网格的行列数；
+ * 按网格切能保留整格大小和帧在格内的位置，避免动画抖动。对不上时返回 null。 */
+export function gridFromRects(W: number, H: number, rects: Rect[]): { cols: number; rows: number } | null {
+  if (rects.length < 2) return null;
+  const perBand = new Map<number, number>();
+  for (const r of rects) perBand.set(r.y, (perBand.get(r.y) ?? 0) + 1);
+  const cols = Math.max(...perBand.values()), rows = perBand.size;
+  if (W % cols || H % rows) return null;
+  const fw = W / cols, fh = H / rows, used = new Set<number>();
+  for (const r of rects) {
+    const c = Math.floor(r.x / fw), rr = Math.floor(r.y / fh);
+    if (Math.floor((r.x + r.w - 1) / fw) !== c || Math.floor((r.y + r.h - 1) / fh) !== rr) return null;
+    if (used.has(rr * cols + c)) return null;
+    used.add(rr * cols + c);
+  }
+  return { cols, rows };
+}
+
+export function isEmpty(img: ImageData): boolean {
+  for (let i = 3; i < img.data.length; i += 4) if (img.data[i] > 0) return false;
+  return true;
+}
+
 export function cropRects(img: ImageData, rects: Rect[]): ImageData[] {
   const ctx = ctx2d(imageDataToCanvas(img));
   return rects.map((r) => ctx.getImageData(r.x, r.y, r.w, r.h));

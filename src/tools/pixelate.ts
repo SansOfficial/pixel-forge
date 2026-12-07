@@ -2,7 +2,7 @@ import type { Tool } from './types';
 import { h, toolLayout, group, slider, select, checkbox, colorInput, dropZone, empty, toast } from '../lib/ui';
 import { applyPalette, extractPalette, addOutline, hexToRgb, type RGB } from '../lib/pixel';
 import { PALETTES, PALETTE_NAMES } from '../lib/palettes';
-import { detectGrid, makeGrid, sampleGrid, despeckle, countColors, type Grid, type SampleMethod } from './pixelate/core';
+import { detectGrid, gridForSize, sampleGrid, despeckle, countColors, type Grid, type SampleMethod } from './pixelate/core';
 import { loadImageFile, fitScale, canvasView, scheduler, exportControls, baseName } from './pixelate/common';
 
 const css = `
@@ -102,7 +102,7 @@ const tool: Tool = {
 
     function currentGrid(src: ImageData): Grid {
       if (st.mode === 'auto' && detected) return detected.grid;
-      if (st.mode === 'cell') return makeGrid(src.width, src.height, st.cell, st.cell);
+      if (st.mode === 'cell') return gridForSize(src, st.cell);
       const w = st.mode === 'auto' ? Math.min(64, src.width) : Math.min(st.width, src.width);
       const p = src.width / w;
       return { px: p, py: p, ox: 0, oy: 0, cols: w, rows: Math.max(1, Math.round(src.height / p)) };
