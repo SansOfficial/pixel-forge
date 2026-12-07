@@ -158,9 +158,10 @@ const tool: Tool = {
     }
     function syncKey() {
       guide.classList.toggle('aig-hide', hasKey());
-      guide.innerHTML = settings.provider === 'gemini'
-        ? '还没有 Key？到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 用 Google 账号登录，点「Create API key」即可获得。图像模型可能需要开通结算，以 AI Studio 页面说明为准。'
-        : '还没有 Key？到 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI 平台</a> 创建（需账户有余额，部分图像模型还要求完成组织验证）。也可以填兼容 OpenAI 图像接口的中转服务地址和 Key。';
+      guide.innerHTML = (settings.provider === 'gemini'
+        ? '还没有 Key？到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 用 Google 账号创建。注意：Gemini 接口的免费额度<b>不含图像模型</b>，出图要开通结算、按张计费；Google AI Pro / Ultra 订阅每月附带的 Cloud 额度可以抵扣。'
+        : '还没有 Key？到 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI 平台</a> 创建。接口和 ChatGPT 订阅<b>分开计费</b>，需账户有余额，部分图像模型还要求完成组织验证。也可以填兼容 OpenAI 图像接口的中转服务地址和 Key。')
+        + '<br><b>只有 ChatGPT / Gemini 订阅？</b>不用 Key，用下方「用订阅出图」。';
     }
     const providerSel = select('服务商', [['gemini', 'Google Gemini'], ['openai', 'OpenAI 兼容接口']], settings.provider, (v) => {
       settings.provider = v as Provider; saveSettings(settings); renderApi();
@@ -220,6 +221,38 @@ const tool: Tool = {
     const cancelBtn = button('取消', () => controller?.abort(), 'ghost');
     cancelBtn.classList.add('aig-hide');
 
+    // ---------- 用订阅出图：复制提示词到 ChatGPT / Gemini，生成后上传回来 ----------
+    const copyBtn = button('复制提示词', async () => {
+      if (!st.desc.trim() && !st.promptDirty) { toast('先写一句描述，告诉 AI 要画什么', 'error'); return; }
+      const text = `Generate one image based on the following description.\n\n${promptBox.value.trim()}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('已复制，粘贴到 ChatGPT 或 Gemini 里生成');
+      } catch {
+        promptBox.focus(); promptBox.select();
+        toast('浏览器不让自动复制，已选中提示词，请按 Ctrl/⌘+C', 'error');
+      }
+    }, 'ghost');
+    const uploadDrop = dropZone('上传 AI 图：把生成好的图片拖到这里', 'image/*', async (files) => {
+      const f = files[0];
+      try {
+        const raw = await fileToImageData(f);
+        if (!alive) return;
+        const id = Date.now().toString(36);
+        const label = `上传：${f.name}`;
+        const url = objUrl(f);
+        current = { raw, blob: f, label, text: '', id, url };
+        setStatus('info', `已载入 ${f.name}（${raw.width}×${raw.height}）`);
+        rerender();
+        const item: HistoryItem = { id, time: Date.now(), label, prompt: promptBox.value, blob: f };
+        history.unshift({ ...item, url });
+        renderHistory();
+        void addHistory(item);
+      } catch {
+        toast('图片读取失败，请换一张试试', 'error');
+      }
+    });
+
     // ---------- 后处理 ----------
     const gridSel = select('像素格大小', [['0', '自动检测'], ...GRID_SIZES.map((s) => [String(s), `${s} px`] as [string, string])], '0', (v) => { st.gridSize = Number(v); rerender(); });
     const tolSlider = slider('去背容差', { min: 0, max: 160, value: st.tol, onInput: (v) => { st.tol = v; rerender(); } });
@@ -229,6 +262,9 @@ const tool: Tool = {
       group('素材', presetSel, styleSel, h('label', { class: 'field' }, h('span', { class: 'field-label' }, '描述（中文或英文）'), descBox), refDrop, refView),
       group('最终发送的提示词（可编辑）', promptBox, h('div', { class: 'row' }, resetPromptBtn)),
       h('div', { class: 'row' }, genBtn, cancelBtn),
+      group('用订阅出图（不需要 Key）',
+        h('div', { class: 'aig-note', html: '① 写好描述后点「复制提示词」<br>② 粘贴到 ChatGPT 或 Gemini 里生成，下载图片<br>③ 拖到下面，照样自动转干净像素、去背、限色' }),
+        h('div', { class: 'row' }, copyBtn), uploadDrop),
       group('后处理',
         checkbox('转成干净像素（检测伪像素格并缩回真实尺寸）', st.clean, (v) => { st.clean = v; rerender(); }), gridSel,
         checkbox('去背（取四角颜色洪水填充）', st.bg, (v) => { st.bg = v; rerender(); }), tolSlider,
@@ -286,7 +322,9 @@ const tool: Tool = {
       result.replaceChildren();
       processed = null;
       if (!current) {
-        result.append(empty(hasKey() ? '选好素材类型、写下描述，点「生成」。' : '先在左侧填入 API Key（下方有申请指引），再写描述点「生成」。可以先浏览各项设置和提示词。'));
+        result.append(empty(hasKey()
+          ? '选好素材类型、写下描述，点「生成」。'
+          : '有 API Key：填入左侧「接口设置」后点「生成」。只有 ChatGPT / Gemini 订阅：写好描述点「复制提示词」，到 ChatGPT 或 Gemini 里生成，再把图拖进左侧「上传 AI 图」。'));
         return;
       }
       const { img, info } = process(current.raw);
@@ -329,7 +367,7 @@ const tool: Tool = {
     async function generate() {
       if (controller) return;
       if (!hasKey()) {
-        setStatus('err', '还没有填 API Key。请在左侧「接口设置」里填入，申请方式见下方指引。');
+        setStatus('err', '还没有填 API Key。请在左侧「接口设置」里填入；只有 ChatGPT / Gemini 订阅的话，用「复制提示词」到订阅里生成，再上传图片。');
         return;
       }
       const prompt = promptBox.value.trim();

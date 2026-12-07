@@ -48,4 +48,28 @@ await b.close();
   check(R, 'ai-gen(模拟): 无 JS 报错', o.errs.length === 0, o.errs.join(' / '));
   await o.b.close();
 }
+
+// 不用 Key：复制提示词 → 订阅里生成 → 上传回来
+{
+  const { FX, decode, dl, setSelect } = await import('./h.mjs');
+  const o = await open('ai-gen', { permissions: ['clipboard-read', 'clipboard-write'] });
+  const emptyText = (await o.p.locator('.tool-main').innerText()).replace(/\s+/g, ' ');
+  check(R, 'ai-gen(无 Key): 空状态说明可以用订阅出图', /复制提示词/.test(emptyText) && /上传 AI 图/.test(emptyText), emptyText.slice(0, 90));
+  await o.p.locator('.tool-body button', { hasText: '复制提示词' }).click(); await o.p.waitForTimeout(300);
+  check(R, 'ai-gen(无 Key): 没写描述就复制会提示', (await o.p.locator('.toast').allInnerTexts()).join(' ').includes('先写一句描述'));
+  await o.p.locator('textarea').first().fill('a small knight with a red helmet');
+  await o.p.locator('.tool-body button', { hasText: '复制提示词' }).click(); await o.p.waitForTimeout(300);
+  const clip = await o.p.evaluate(() => navigator.clipboard.readText()).catch((e) => 'ERR ' + e.message);
+  check(R, 'ai-gen(无 Key): 复制出完整英文提示词', clip.startsWith('Generate one image') && clip.includes('a small knight with a red helmet') && clip.includes('#FF00FF'), clip.replace(/\s+/g, ' ').slice(0, 90));
+  await o.p.locator('.drop', { hasText: '上传 AI 图' }).locator('input[type=file]').setInputFiles(`${FX}/pseudo-24x10.png`);
+  await o.p.waitForTimeout(1500);
+  const t = (await o.p.locator('.tool-main').innerText()).replace(/\s+/g, ' ');
+  check(R, 'ai-gen(无 Key): 上传的图检测出 10px 格并缩回 24×24', /缩回 24×24/.test(t), t.match(/检测[^；]*?像素|未检测[^。]*/)?.[0]);
+  check(R, 'ai-gen(无 Key): 上传记入生成历史', (await o.p.locator('.aig-hist img').count()) === 1);
+  await setSelect(o.p, '导出倍数', '1');
+  const d = await decode(o.p, await dl(o.p, o.p.locator('.tool-main button', { hasText: '导出处理后 PNG' }), 'ai-upload'), [[0, 0], [12, 12]]);
+  check(R, 'ai-gen(无 Key): 导出 24×24，四角透明、主体保留', d.w === 24 && d.pts[0][3] === 0 && d.pts[1][3] === 255, `${d.w}×${d.h} ${JSON.stringify(d.pts)}`);
+  check(R, 'ai-gen(无 Key): 无 JS 报错', o.errs.length === 0, o.errs.join(' / '));
+  await o.b.close();
+}
 console.log(`\n${R.filter((r) => r.ok).length}/${R.length} passed`);
