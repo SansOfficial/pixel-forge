@@ -62,11 +62,12 @@ function gridScore(prof: Float64Array, p: number, o: number, lo: number, hi: num
   return n >= 2 ? on - off : 0;
 }
 
-interface AxisProf { prof: Float64Array; lo: number; hi: number }
+interface AxisProf { prof: Float64Array; lo: number; hi: number; /** 平方根压缩后、未减噪声底的剖面 */ raw: Float64Array }
 
 /** 剖面做平方根压缩（避免少数强边缘主导），并按活动区总能量归一化。没有边缘时返回 null。 */
 function prepAxis(raw: Float64Array): AxisProf | null {
   const prof = raw.map(Math.sqrt);
+  const sq = prof.slice();
   let [lo, hi] = activeRange(prof);
   if (hi - lo < 6) return null;
   // 减去噪声底（中位数）：AI 图格子内部的细微噪点不该算作边缘能量
@@ -79,7 +80,32 @@ function prepAxis(raw: Float64Array): AxisProf | null {
   for (let i = lo; i <= hi; i++) total += prof[i];
   if (total <= 0) return null;
   for (let i = 0; i < prof.length; i++) prof[i] /= total;
-  return { prof, lo, hi };
+  return { prof, lo, hi, raw: sq };
+}
+
+/** 格子中线（o + p/2 + k·p）上明显高于附近噪声的边缘数。真实格子的中线落在格内，不该有边缘。
+ * 参照取中线两侧的格内位置：背景和主体的噪声水平常常不同，不能用全图统一阈值。 */
+function midlineHits(a: AxisProf, p: number, o: number): { hits: number; slots: number } {
+  let hits = 0, slots = 0;
+  const half = Math.floor(p / 2) - 2;
+  const start = o + p / 2;
+  for (let f = start + Math.ceil((a.lo - 0.5 - start) / p) * p; f <= a.hi + 0.5; f += p) {
+    const c = Math.round(f);
+    const ref: number[] = [];
+    for (let d = 3; d <= half; d++) {
+      if (c - d >= 1) ref.push(a.raw[c - d]);
+      if (c + d < a.raw.length) ref.push(a.raw[c + d]);
+    }
+    if (ref.length < 4) continue;
+    slots++;
+    ref.sort((x, y) => x - y);
+    const med = ref[ref.length >> 1];
+    const mad = ref.map((v) => Math.abs(v - med)).sort((x, y) => x - y)[ref.length >> 1];
+    let e = 0;
+    for (let k = -1; k <= 1; k++) if (c + k >= 1 && c + k < a.raw.length) e = Math.max(e, a.raw[c + k]);
+    if (e > med + Math.max(5 * mad, 0.1 * med)) hits++;
+  }
+  return { hits, slots };
 }
 
 function bestOffset(a: AxisProf, p: number, wide = true): { o: number; s: number } {
@@ -124,8 +150,17 @@ export function detectGrid(img: ImageData, minP = 2, maxP = 96): { grid: Grid; c
     for (const a of axes) sc += bestOffset(a, q, false).s;
     if (sc > fineBest) { fineBest = sc; p = q; }
   }
-  const ox = ax ? bestOffset(ax, p, false).o : 0;
-  const oy = ay ? bestOffset(ay, p, false).o : 0;
+  let ox = ax ? bestOffset(ax, p, false).o : 0;
+  let oy = ay ? bestOffset(ay, p, false).o : 0;
+  // 大色块都按 2 格对齐时，2 倍周期的得分也会超过阈值；当前格子的中线上若还有不少真边缘，说明真实格子是一半大小。
+  while (p / 2 >= Math.max(minP, 6)) {
+    let hits = 0, slots = 0;
+    for (const [a, o] of [[ax, ox], [ay, oy]] as [AxisProf | null, number][]) if (a) { const m = midlineHits(a, p, o); hits += m.hits; slots += m.slots; }
+    if (hits < 3 || hits < slots * 0.05) break;
+    p /= 2;
+    ox = ax ? bestOffset(ax, p, false).o : 0;
+    oy = ay ? bestOffset(ay, p, false).o : 0;
+  }
   // 格线数量太少（比如只有一个大色块的两条边）不算像素网格
   let hits = 0, slots = 0;
   for (const [a, o] of [[ax, ox], [ay, oy]] as [AxisProf | null, number][]) {
