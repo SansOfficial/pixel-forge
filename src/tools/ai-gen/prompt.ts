@@ -77,9 +77,21 @@ export const STYLES: Style[] = [
   { id: 'gb', label: 'Game Boy 4 色', text: 'original Game Boy style, strictly only 4 shades of green: #0f380f, #306230, #8bac0f, #9bbc0f', colors: 4 },
 ];
 
-export function buildPrompt(opts: { presetId: string; styleId: string; desc: string; hasRef: boolean }): string {
-  const p = PRESETS.find((x) => x.id === opts.presetId) ?? PRESETS[0];
-  const s = STYLES.find((x) => x.id === opts.styleId) ?? STYLES[1];
+/** 覆盖预设和风格里的个别字段（命令行按游戏规格出提示词时用）；extra 是追加在末尾的行。网站不传，输出不变。 */
+export interface PromptOverrides {
+  subject?: string;
+  view?: string;
+  size?: string;
+  styleText?: string;
+  extra?: string[];
+}
+
+export function buildPrompt(opts: { presetId: string; styleId: string; desc: string; hasRef: boolean; overrides?: PromptOverrides }): string {
+  const o = opts.overrides ?? {};
+  const base = PRESETS.find((x) => x.id === opts.presetId) ?? PRESETS[0];
+  const p = { ...base, subject: o.subject ?? base.subject, view: o.view ?? base.view, size: o.size ?? base.size };
+  const baseStyle = STYLES.find((x) => x.id === opts.styleId) ?? STYLES[1];
+  const s = { ...baseStyle, text: o.styleText ?? baseStyle.text };
   const desc = opts.desc.trim() || '(describe the subject here)';
   const bg = !p.solidBg
     ? ''
@@ -94,5 +106,6 @@ export function buildPrompt(opts: { presetId: string; styleId: string; desc: str
     bg,
     'Hard pixel edges, no anti-aliasing, no blur, no soft gradients, no noise, no text, no watermark.',
     opts.hasRef ? p.refHint : '',
+    ...(o.extra ?? []),
   ].filter(Boolean).join('\n');
 }

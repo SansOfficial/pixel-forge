@@ -275,3 +275,39 @@ export function countColors(img: ImageData): number {
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 128) s.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
   return s.size;
 }
+
+export interface Box { x: number; y: number; w: number; h: number }
+
+/** 在去过背的图里找出一个个精灵（姿势表、精灵表）：先按整行空白切成若干行，每行再按整列空白切开，最后收紧到内容。返回阅读顺序（先行后列）的矩形。
+ * noise：一行（列）里不透明像素不超过它就算空白，容忍去背残留的零星杂点；minSize：宽或高不到它的块当杂点丢掉。 */
+export function findSprites(img: ImageData, noise = 2, minSize = 8): Box[] {
+  const { width: w, height: hh, data: d } = img;
+  const solid = (x: number, y: number) => d[(y * w + x) * 4 + 3] >= 128;
+  const runs = (counts: number[]): [number, number][] => {
+    const r: [number, number][] = [];
+    let s = -1;
+    for (let i = 0; i <= counts.length; i++) {
+      const on = i < counts.length && counts[i] > noise;
+      if (on && s < 0) s = i;
+      if (!on && s >= 0) { if (i - s >= minSize) r.push([s, i]); s = -1; }
+    }
+    return r;
+  };
+  const rowCounts = (x0: number, x1: number, y0: number, y1: number) => {
+    const c: number[] = [];
+    for (let y = y0; y < y1; y++) { let n = 0; for (let x = x0; x < x1; x++) if (solid(x, y)) n++; c.push(n); }
+    return c;
+  };
+  const out: Box[] = [];
+  for (const [y0, y1] of runs(rowCounts(0, w, 0, hh))) {
+    const cols: number[] = [];
+    for (let x = 0; x < w; x++) { let n = 0; for (let y = y0; y < y1; y++) if (solid(x, y)) n++; cols.push(n); }
+    for (const [x0, x1] of runs(cols)) {
+      const tight = runs(rowCounts(x0, x1, y0, y1));
+      if (!tight.length) continue;
+      const ty0 = y0 + tight[0][0], ty1 = y0 + tight[tight.length - 1][1];
+      out.push({ x: x0, y: ty0, w: x1 - x0, h: ty1 - ty0 });
+    }
+  }
+  return out;
+}
